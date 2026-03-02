@@ -53,6 +53,8 @@ const App: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingDecoded, setIsSavingDecoded] = useState(false);
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(false);
+  const [msgPerSec, setMsgPerSec] = useState(0);
+  const lastFrameCountRef = useRef(0);
   const hasTriggeredAutoSaveRef = useRef(false);
 
   const [bridgeStatus, setBridgeStatus] = useState<ConnectionStatus>('disconnected');
@@ -539,6 +541,15 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const interval = setInterval(() => {
+      const currentCount = frames.length;
+      setMsgPerSec(currentCount - lastFrameCountRef.current);
+      lastFrameCountRef.current = currentCount;
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [frames.length]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
       if (pendingFramesRef.current.length > 0) {
         const batch = [...pendingFramesRef.current];
         pendingFramesRef.current = [];
@@ -695,8 +706,11 @@ const App: React.FC = () => {
               isSimulated={isSimulated}
               onSendMessage={handleSendMessage} onScheduleMessage={handleScheduleMessage} onStopMessage={handleStopMessage} activeSchedules={activeSchedules}
               isPaused={isPaused} isSaving={isSaving} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)}
-              onClearTrace={() => { setFrames([]); hasTriggeredAutoSaveRef.current = false; }} onSaveTrace={() => handleSaveTrace(false)}
+              onClearTrace={() => { setFrames([]); hasTriggeredAutoSaveRef.current = false; lastFrameCountRef.current = 0; }} onSaveTrace={() => handleSaveTrace(false)}
               onSaveDecoded={() => handleSaveDecoded(false)} isSavingDecoded={isSavingDecoded}
+              msgPerSec={msgPerSec}
+              showBufferWarning={frames.length > 950000}
+              onCloseWarning={() => setFrames(prev => prev.slice(-500000))}
             />
           )}
         </div>
